@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secure Login System with Alerts</title>
+<meta name="claude:search" content="A working secure login system demo for a cyber security capstone. Users register with a strength-checked password, log in, and get alerts for failed attempts, account lockout, and inactivity timeouts. Passwords are salted and hashed, and a security log shows every event.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9edf1;--card:#fff;--ink:#14202b;--mute:#5a6876;--line:#c3ccd5;--acc:#0b5cab;--ok:#13794a;--warn:#a65f00;--bad:#b3261e;--okbg:#e2f5ea;--warnbg:#fff1d6;--badbg:#fde4e2;--infobg:#e1eefb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e141a;--card:#171f27;--ink:#e6ebf0;--mute:#93a1af;--line:#2d3945;--acc:#6db3f5;--ok:#58d08d;--warn:#f2b04a;--bad:#ff8a80;--okbg:#10301f;--warnbg:#38290c;--badbg:#3d1815;--infobg:#112b44}}
+:root[data-theme="dark"]{--bg:#0e141a;--card:#171f27;--ink:#e6ebf0;--mute:#93a1af;--line:#2d3945;--acc:#6db3f5;--ok:#58d08d;--warn:#f2b04a;--bad:#ff8a80;--okbg:#10301f;--warnbg:#38290c;--badbg:#3d1815;--infobg:#112b44}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;min-height:100vh}
+main{max-width:480px;margin:0 auto}
+h1{font-size:1.35rem;margin:6px 0 2px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:8px;padding:18px}
+.tabs{display:flex;gap:0;margin-bottom:14px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tabs button{flex:1;padding:10px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--bg)}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:.92rem}
+input{width:100%;padding:11px;font:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:6px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{width:100%;margin-top:16px;padding:12px;font:inherit;font-weight:700;border:0;border-radius:6px;background:var(--acc);color:var(--bg);cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--line);margin-top:10px}
+#alerts{margin-bottom:12px}
+.al{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:11px 12px;border-radius:6px;margin-bottom:8px;border-left:5px solid;font-size:.93rem}
+.al button{background:none;border:0;color:inherit;font-size:1.2rem;line-height:1;cursor:pointer}
+.al.ok{background:var(--okbg);border-color:var(--ok)}
+.al.warn{background:var(--warnbg);border-color:var(--warn)}
+.al.bad{background:var(--badbg);border-color:var(--bad)}
+.al.info{background:var(--infobg);border-color:var(--acc)}
+.meter{height:8px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;transition:width .2s,background .2s}
+.rules{list-style:none;padding:0;margin:8px 0 0;font-size:.86rem;color:var(--mute)}
+.rules li::before{content:"✗ ";color:var(--bad);font-weight:700}
+.rules li.y{color:var(--ok)}
+.rules li.y::before{content:"✓ ";color:var(--ok)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{font-size:.82rem;padding:3px 10px;border-radius:99px;background:var(--infobg);color:var(--acc);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:8px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.ev-LOGIN_OK,.ev-REGISTER{color:var(--ok);font-weight:700}
+.ev-LOGIN_FAIL,.ev-TIMEOUT{color:var(--warn);font-weight:700}
+.ev-LOCKOUT{color:var(--bad);font-weight:700}
+.note{font-size:.8rem;color:var(--mute);margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Secure Login System</h1>
+<p class="sub">Registration, hashed passwords, lockout, and live security alerts.</p>
+<div id="alerts" role="status" aria-live="polite"></div>
+
+<div class="card" id="auth">
+<div class="tabs" role="tablist">
+<button role="tab" id="tl" aria-selected="true">Log in</button>
+<button role="tab" id="tr" aria-selected="false">Register</button>
+</div>
+
+<div id="fl">
+<label for="lu">Username</label><input id="lu" autocomplete="username">
+<label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+<button class="btn" id="lb">Log in</button>
+</div>
+
+<div id="fr" hidden>
+<label for="ru">Choose a username</label><input id="ru" autocomplete="username" maxlength="20">
+<label for="rp">Create a password</label><input id="rp" type="password" autocomplete="new-password">
+<div class="meter"><i id="rm"></i></div>
+<ul class="rules" id="rules">
+<li data-r="len">At least 8 characters</li>
+<li data-r="up">An uppercase letter</li>
+<li data-r="lo">A lowercase letter</li>
+<li data-r="nu">A number</li>
+<li data-r="sy">A symbol such as ! or #</li>
+</ul>
+<label for="rc">Confirm password</label><input id="rc" type="password" autocomplete="new-password">
+<button class="btn" id="rb">Create account</button>
+</div>
+</div>
+
+<div class="card" id="dash" hidden>
+<div class="row"><h2 style="margin:0;font-size:1.15rem" id="hi"></h2><span class="pill" id="tm"></span></div>
+<p class="sub" style="margin-top:6px">You are logged in. Without activity you will be logged out automatically.</p>
+<strong>Security log</strong>
+<table><thead><tr><th>Time</th><th>Event</th><th>Detail</th></tr></thead><tbody id="log"></tbody></table>
+<button class="btn" id="out">Log out</button>
+<button class="btn sec" id="clr">Reset all demo data</button>
+</div>
+
+<p class="note">Demo note: passwords are salted and hashed with PBKDF2 (SHA-256, 150,000 rounds) and are never stored as text. This runs fully in your browser, so a real deployment would also need a server, HTTPS, and rate limiting there.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const MAXF=3,LOCK=30,IDLE=60;
+let mem=null,db={users:{},log:[]},cur=null,idle=0,idleT=null,lockT=null;
+try{const r=localStorage.getItem('sls');if(r)db=JSON.parse(r)}catch(e){}
+function save(){try{localStorage.setItem('sls',JSON.stringify(db))}catch(e){}}
+function ev(type,user,detail){db.log.unshift({t:Date.now(),type,user,detail});db.log=db.log.slice(0,80);save()}
+function alertBox(kind,msg,keep){
+  const d=document.createElement('div');d.className='al '+kind;
+  d.innerHTML='<span></span><button aria-label="Dismiss">×</button>';
+  d.firstChild.textContent=msg;d.lastChild.onclick=()=>d.remove();
+  if(!keep)$('alerts').innerHTML='';
+  $('alerts').appendChild(d);
+}
+function show(which){
+  const l=which==='l';
+  $('fl').hidden=!l;$('fr').hidden=l;
+  $('tl').setAttribute('aria-selected',l);$('tr').setAttribute('aria-selected',!l);
+  $('alerts').innerHTML='';
+}
+$('tl').onclick=()=>show('l');$('tr').onclick=()=>show('r');
+
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+async function hashPw(pw,saltHex){
+  const salt=Uint8Array.from(saltHex.match(/../g),h=>parseInt(h,16));
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},k,256));
+}
+const rules={len:p=>p.length>=8,up:p=>/[A-Z]/.test(p),lo:p=>/[a-z]/.test(p),nu:p=>/\d/.test(p),sy:p=>/[^A-Za-z0-9]/.test(p)};
+function passed(p){return Object.keys(rules).filter(k=>rules[k](p))}
+$('rp').oninput=e=>{
+  const p=e.target.value,ok=passed(p);
+  document.querySelectorAll('#rules li').forEach(li=>li.classList.toggle('y',ok.includes(li.dataset.r)));
+  const n=p?ok.length:0;
+  $('rm').style.width=n*20+'%';
+  $('rm').style.background=n<=2?'var(--bad)':n<5?'var(--warn)':'var(--ok)';
+};
+const fmtT=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+$('rb').onclick=async()=>{
+  const u=$('ru').value.trim(),p=$('rp').value,c=$('rc').value,key=u.toLowerCase();
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(u))return alertBox('bad','Username must be 3 to 20 letters, numbers or underscores.');
+  if(db.users[key])return alertBox('bad','That username is taken. Choose another.');
+  if(passed(p).length<5)return alertBox('bad','Your password does not meet every rule yet.');
+  if(p!==c)return alertBox('bad','The two passwords do not match.');
+  $('rb').disabled=true;
+  const s=hex(crypto.getRandomValues(new Uint8Array(16)));
+  db.users[key]={name:u,salt:s,hash:await hashPw(p,s),fails:0,lockUntil:0,failsSince:0};
+  ev('REGISTER',key,'Account created');
+  $('rb').disabled=false;
+  ['ru','rp','rc'].forEach(i=>$(i).value='');$('rp').oninput({target:$('rp')});
+  show('l');$('lu').value=u;
+  alertBox('ok','Account created. You can log in now.');
+};
+
+function lockCountdown(key){
+  clearInterval(lockT);
+  const tick=()=>{
+    const left=Math.ceil(((db.users[key]||{}).lockUntil-Date.now())/1000);
+    if(left<=0){clearInterval(lockT);$('lb').disabled=false;$('lb').textContent='Log in';$('alerts').innerHTML='';return}
+    $('lb').disabled=true;$('lb').textContent='Locked for '+left+' s';
+  };
+  tick();lockT=setInterval(tick,500);
+}
+$('lb').onclick=async()=>{
+  const u=$('lu').value.trim(),p=$('lp').value,key=u.toLowerCase(),acc=db.users[key];
+  if(!u||!p)return alertBox('warn','Enter your username and password.');
+  if(acc&&acc.lockUntil>Date.now()){alertBox('bad','This account is temporarily locked after repeated failed logins.');return lockCountdown(key)}
+  $('lb').disabled=true;
+  const h=acc?await hashPw(p,acc.salt):await hashPw(p,'00'.repeat(16));
+  $('lb').disabled=false;
+  if(acc&&h===acc.hash){
+    const f=acc.failsSince;acc.fails=0;acc.lockUntil=0;acc.failsSince=0;
+    ev('LOGIN_OK',key,'Successful login');
+    cur=acc;$('lp').value='';enter();
+    if(f)alertBox('warn','Security alert: there were '+f+' failed login attempt'+(f>1?'s':'')+' on your account since your last successful login. If that wasn’t you, change your password.');
+    return;
+  }
+  if(acc){
+    acc.fails++;acc.failsSince++;
+    ev('LOGIN_FAIL',key,'Wrong password (attempt '+acc.fails+' of '+MAXF+')');
+    if(acc.fails>=MAXF){
+      acc.lockUntil=Date.now()+LOCK*1000;acc.fails=0;
+      ev('LOCKOUT',key,'Locked for '+LOCK+' seconds');save();
+      alertBox('bad','Account locked for '+LOCK+' seconds after '+MAXF+' failed attempts.');
+      return lockCountdown(key);
+    }
+    save();
+    alertBox('warn','Incorrect username or password. Attempt '+acc.fails+' of '+MAXF+' before lockout.');
+  }else{
+    ev('LOGIN_FAIL',key||'unknown','Unknown username');
+    alertBox('warn','Incorrect username or password.');
+  }
+};
+['lu','lp'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('lb').click()}));
+
+function renderLog(){
+  const rows=db.log.filter(l=>cur&&l.user===cur.name.toLowerCase()).slice(0,12);
+  $('log').innerHTML=rows.map(l=>'<tr><td>'+fmtT(l.t)+'</td><td class="ev-'+l.type+'">'+l.type.replace('_',' ')+'</td><td>'+l.detail+'</td></tr>').join('')||'<tr><td colspan="3">No events yet.</td></tr>';
+}
+function enter(){
+  $('auth').hidden=true;$('dash').hidden=false;
+  $('hi').textContent='Welcome, '+cur.name;
+  alertBox('ok','Login successful.');
+  renderLog();resetIdle();
+  clearInterval(idleT);
+  idleT=setInterval(()=>{
+    idle--;$('tm').textContent='Auto logout in '+idle+' s';
+    if(idle===15)alertBox('warn','You will be logged out in 15 seconds due to inactivity.');
+    if(idle<=0){ev('TIMEOUT',cur.name.toLowerCase(),'Logged out after inactivity');leave('You were logged out for inactivity.','info')}
+  },1000);
+}
+function resetIdle(){idle=IDLE;if(cur)$('tm').textContent='Auto logout in '+idle+' s'}
+['click','keydown','pointermove','touchstart'].forEach(t=>addEventListener(t,()=>{if(cur&&idle>15)resetIdle()}));
+function leave(msg,kind){
+  clearInterval(idleT);cur=null;
+  $('dash').hidden=true;$('auth').hidden=false;$('lp').value='';
+  alertBox(kind||'info',msg);
+}
+$('out').onclick=()=>{ev('LOGOUT',cur.name.toLowerCase(),'Logged out by user');leave('You have been logged out.','ok')};
+$('clr').onclick=()=>{
+  db={users:{},log:[]};save();clearInterval(idleT);cur=null;
+  $('dash').hidden=true;$('auth').hidden=false;show('r');
+  alertBox('info','All demo accounts and logs were erased.');
+};
+</script>
+</body>
+</html>
